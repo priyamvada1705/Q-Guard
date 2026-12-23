@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Secrets and local state: never commit
+.env
+keys/
+data/

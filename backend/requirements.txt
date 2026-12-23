@@ -1,0 +1,11 @@
+# Tested with Python 3.11 on Windows 11.
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pqcrypto==1.0.0
+web3==8.0.0
+qiskit==2.6.3
+python-dotenv==1.2.4
+
+# Testing
+pytest==9.2.0
+httpx2==2.18.1
