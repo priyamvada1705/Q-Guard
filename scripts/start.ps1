@@ -13,8 +13,14 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
 function Test-Port([int]$Port) {
-    $client = New-Object System.Net.Sockets.TcpClient
-    try { $client.Connect('127.0.0.1', $Port); return $true } catch { return $false } finally { $client.Close() }
+    # Hardhat and uvicorn listen on IPv4 (127.0.0.1); Vite listens on IPv6 (::1).
+    # A TcpClient only speaks one address family, so try each explicitly.
+    foreach ($address in '127.0.0.1', '::1') {
+        $ip = [System.Net.IPAddress]::Parse($address)
+        $client = New-Object System.Net.Sockets.TcpClient($ip.AddressFamily)
+        try { $client.Connect($ip, $Port); return $true } catch { } finally { $client.Close() }
+    }
+    return $false
 }
 
 function Wait-Port([int]$Port, [string]$Name, [int]$Seconds = 60) {
@@ -53,8 +59,9 @@ finally {
 }
 
 Start-Window 'Backend' 'backend' '.\.venv\Scripts\python -m uvicorn app.main:app --port 8000'
-Start-Window 'Frontend' 'frontend' 'npm run dev -- --port 5173 --strictPort'
-Wait-Port 8000 'Backend' 90
+Start-Window 'Frontend' 'frontend' 'npm run dev'
+# The first start after setup compiles Qiskit, SciPy and web3, which can take a few minutes.
+Wait-Port 8000 'Backend' 240
 Wait-Port 5173 'Frontend'
 
 Write-Host "`nQ-Guard is running: open http://localhost:5173" -ForegroundColor Green
