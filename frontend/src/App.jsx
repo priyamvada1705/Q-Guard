@@ -1,11 +1,22 @@
 
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
+import './integration.css'
+import { api } from './api'
+import Dashboard from './pages/Dashboard'
+import QuantumLab from './pages/QuantumLab'
+import SecurityLab from './pages/SecurityLab'
+import SendTransaction from './pages/SendTransaction'
+import TransactionHistory from './pages/TransactionHistory'
+
+const HEALTH_REFRESH_MS = 10000
 
 function App() {
   const [activePage, setActivePage] = useState('Dashboard')
-  const [receiver, setReceiver] = useState('')
-  const [amount, setAmount] = useState('')
+  const [health, setHealth] = useState(null)
+  const [healthError, setHealthError] = useState('')
+  const [wallet, setWallet] = useState(null)
+  const [prepared, setPrepared] = useState(null)
 
   const menuItems = [
     'Dashboard',
@@ -15,21 +26,39 @@ function App() {
     'Transaction History'
   ]
 
-  function handleTransaction() {
-    if (!receiver.trim()) {
-      alert('Please enter the receiver address!')
-      return
+  const refreshStatus = useCallback(async () => {
+    try {
+      const status = await api.health()
+      setHealth(status)
+      setHealthError('')
+      setWallet(status.mldsa.walletReady ? await api.wallet() : null)
+    } catch (error) {
+      setHealth(null)
+      setHealthError(error.message)
     }
+  }, [])
 
-    if (!amount || Number(amount) <= 0) {
-      alert('Please enter a valid amount!')
-      return
+  useEffect(() => {
+    let cancelled = false
+    async function poll() {
+      if (!cancelled) await refreshStatus()
     }
+    poll()
+    const timer = setInterval(poll, HEALTH_REFRESH_MS)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [refreshStatus])
 
-    alert('Transaction details are valid! Ready for security verification.')
-
+  function handlePrepared(result) {
+    setPrepared(result)
     setActivePage('Security Lab')
   }
+
+  const chain = health?.blockchain
+  const online = Boolean(health)
+  const chainLive = online && chain?.connected && !chain?.error
 
   return (
     <div className="app">
@@ -57,8 +86,8 @@ function App() {
         </nav>
 
         <div className="sidebar-bottom">
-          <span className="online-dot"></span>
-          Demo Environment
+          <span className={online ? 'online-dot' : 'offline-dot'}></span>
+          {online ? 'Backend online' : 'Backend offline'}
         </div>
 
       </aside>
@@ -72,163 +101,37 @@ function App() {
             <h2>{activePage}</h2>
           </div>
 
-          <span className="demo-label">DEMO MODE</span>
+          <span className="demo-label">
+            {chainLive ? `LOCAL CHAIN ${chain.chainId}` : 'CHAIN OFFLINE'}
+          </span>
         </header>
 
-        {/* Dashboard */}
         {activePage === 'Dashboard' && (
-          <>
-            <section className="welcome">
-              <h1>Welcome to Q-Guard</h1>
-              <p>
-                Explore quantum-safe transaction security
-                powered by post-quantum cryptography.
-              </p>
-            </section>
-
-            <section className="cards">
-
-              <div className="card">
-                <p>Security Status</p>
-                <h2>Protected Demo</h2>
-                <span>ML-DSA verification module</span>
-              </div>
-
-              <div className="card">
-                <p>Blockchain Network</p>
-                <h2>Local Network</h2>
-                <span>Hardhat development chain</span>
-              </div>
-
-              <div className="card">
-                <p>Quantum Module</p>
-                <h2>Qiskit</h2>
-                <span>Quantum circuit demonstration</span>
-              </div>
-
-            </section>
-
-            <section className="panel">
-              <h2>Explore Q-Guard</h2>
-
-              <p>
-                Create a demo transaction, verify its digital
-                signature and explore quantum measurements.
-              </p>
-
-              <button
-                className="primary-btn"
-                onClick={() => setActivePage('Send Transaction')}
-              >
-                Create Transaction →
-              </button>
-            </section>
-          </>
+          <Dashboard health={health} healthError={healthError} onNavigate={setActivePage} />
         )}
 
-        {/* Send Transaction */}
         {activePage === 'Send Transaction' && (
-          <section className="panel">
-
-            <h2>Send Demo Transaction</h2>
-
-            <p>
-              Enter the details of your demo transaction.
-            </p>
-
-            <label>Receiver Address</label>
-
-            <input
-              type="text"
-              placeholder="Enter receiver address"
-              value={receiver}
-              onChange={(e) => setReceiver(e.target.value)}
-            />
-
-            <label>Demo Token Amount</label>
-
-            <input
-              type="number"
-              min="1"
-              placeholder="Enter amount"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-
-            <button
-              className="primary-btn"
-              onClick={handleTransaction}
-            >
-              Continue to Verification →
-            </button>
-
-          </section>
+          <SendTransaction
+            wallet={wallet?.address}
+            onPrepared={handlePrepared}
+            onNavigate={setActivePage}
+          />
         )}
 
-        {/* Security Lab */}
         {activePage === 'Security Lab' && (
-          <section className="panel">
-
-            <h2>Post-Quantum Security Lab</h2>
-
-            <p>
-              Explore ML-DSA digital signatures.
-            </p>
-
-            <div className="info-box">
-              <h3>Transaction Security</h3>
-
-              <p>
-                Your transaction will be signed and verified
-                using the ML-DSA algorithm.
-              </p>
-
-              <p>
-                Backend integration is pending.
-              </p>
-            </div>
-
-          </section>
+          <SecurityLab
+            key={prepared?.digest ?? 'none'}
+            wallet={wallet}
+            prepared={prepared}
+            onWalletChanged={refreshStatus}
+            onSubmitted={refreshStatus}
+            onNavigate={setActivePage}
+          />
         )}
 
-        {/* Quantum Lab */}
-        {activePage === 'Quantum Lab' && (
-          <section className="panel">
+        {activePage === 'Quantum Lab' && <QuantumLab />}
 
-            <h2>Quantum Randomness Lab</h2>
-
-            <p>
-              Explore quantum circuit measurements using Qiskit.
-            </p>
-
-            <div className="info-box">
-              <h3>Quantum Circuit</h3>
-
-              <p>
-                Quantum measurement results will appear here
-                after backend integration.
-              </p>
-            </div>
-
-          </section>
-        )}
-
-        {/* Transaction History */}
-        {activePage === 'Transaction History' && (
-          <section className="panel">
-
-            <h2>Transaction History</h2>
-
-            <p>
-              Approved blockchain transactions will appear here.
-            </p>
-
-            <div className="info-box">
-              No transactions loaded yet.
-            </div>
-
-          </section>
-        )}
+        {activePage === 'Transaction History' && <TransactionHistory />}
 
         <footer>
           Q-Guard | Quantum-Safe Blockchain Demonstration
