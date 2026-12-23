@@ -47,3 +47,9 @@ class VerifyRequest(SignedTransactionRequest):
         default=None, description="Base64 ML-DSA public key; defaults to the wallet's key"
     )
 
+
+class QuantumRequest(StrictModel):
+    experiment: Literal["superposition", "bell"] = "superposition"
+    numQubits: StrictInt = Field(default=4, ge=1, le=8, description="Ignored for bell (always 2)")
+    shots: StrictInt = Field(default=1024, ge=1, le=4096)
+

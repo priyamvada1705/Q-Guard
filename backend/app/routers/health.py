@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Request
 
 from app.crypto import mldsa
+from app.quantum import rng
 
 router = APIRouter(prefix="/api", tags=["health"])
 
@@ -20,4 +21,5 @@ def health(request: Request) -> dict:
             "walletAddress": wallet.address if wallet else None,
         },
         "blockchain": blockchain,
+        "quantum": {"ready": True, "source": "simulator", "backend": rng.BACKEND_NAME},
     }

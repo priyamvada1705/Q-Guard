@@ -11,7 +11,7 @@ from app.archive import SignatureArchive
 from app.chain.ledger import LedgerClient
 from app.config import Settings, load_settings
 from app.errors import register_error_handlers
-from app.routers import health, keys, transactions
+from app.routers import health, keys, quantum, transactions
 from app.wallet import WalletStore
 
 
@@ -34,7 +34,7 @@ def create_app(settings: Settings | None = None, ledger=None) -> FastAPI:
         allow_headers=["Content-Type"],
     )
     register_error_handlers(app)
-    for module in (health, keys, transactions):
+    for module in (health, keys, transactions, quantum):
         app.include_router(module.router)
     return app
 
