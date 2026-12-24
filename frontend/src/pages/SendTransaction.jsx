@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import { api } from '../api'
 
@@ -5,10 +6,18 @@ const ADDRESS_PATTERN = /^qg[0-9a-f]{40}$/
 
 function randomDemoAddress() {
   const bytes = crypto.getRandomValues(new Uint8Array(20))
-  return 'qg' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+
+  return 'qg' + Array.from(bytes, (b) =>
+    b.toString(16).padStart(2, '0')
+  ).join('')
 }
 
-function SendTransaction({ wallet, onPrepared, onNavigate }) {
+function SendTransaction({
+  wallet,
+  metamaskAddress,
+  onPrepared,
+  onNavigate
+}) {
   const [receiver, setReceiver] = useState('')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
@@ -16,27 +25,38 @@ function SendTransaction({ wallet, onPrepared, onNavigate }) {
 
   async function handleTransaction() {
     const to = receiver.trim()
+
     setError('')
+
+    if (!metamaskAddress) {
+      setError('Please connect MetaMask first.')
+      return
+    }
 
     if (!to) {
       setError('Please enter the receiver address.')
       return
     }
+
     if (!ADDRESS_PATTERN.test(to)) {
-      setError("Receiver must be a Q-Guard address: 'qg' followed by 40 lowercase hex characters.")
+      setError(
+        "Receiver must be a Q-Guard address: 'qg' followed by 40 lowercase hex characters."
+      )
       return
     }
+
     if (!/^\d+$/.test(amount) || Number(amount) <= 0) {
       setError('Please enter a whole-number amount greater than 0.')
       return
     }
 
     setBusy(true)
+
     try {
       const prepared = await api.prepare(to, Number(amount))
       onPrepared(prepared)
     } catch (err) {
-      setError(err.message)
+      setError(err.message || 'Transaction preparation failed.')
     } finally {
       setBusy(false)
     }
@@ -46,10 +66,15 @@ function SendTransaction({ wallet, onPrepared, onNavigate }) {
     return (
       <section className="panel">
         <h2>Send Demo Transaction</h2>
+
         <div className="info-box">
           You need an ML-DSA wallet before you can sign a transaction.
         </div>
-        <button className="primary-btn" onClick={() => onNavigate('Security Lab')}>
+
+        <button
+          className="primary-btn"
+          onClick={() => onNavigate('Security Lab')}
+        >
           Generate Wallet in Security Lab →
         </button>
       </section>
@@ -58,16 +83,31 @@ function SendTransaction({ wallet, onPrepared, onNavigate }) {
 
   return (
     <section className="panel">
-
       <h2>Send Demo Transaction</h2>
 
       <p>
-        Enter the details of your demo transaction. The backend
-        validates it and signs it with your ML-DSA-65 key.
+        Connect your MetaMask account and enter the transaction details.
+        The backend prepares and signs the transaction using your
+        ML-DSA-65 key.
       </p>
 
-      <label>From (your Q-Guard address)</label>
-      <input type="text" className="mono" value={wallet} readOnly />
+      <label>Connected MetaMask Account</label>
+
+      <input
+        type="text"
+        className="mono"
+        value={metamaskAddress || 'Not connected'}
+        readOnly
+      />
+
+      <label>Q-Guard ML-DSA Sender Address</label>
+
+      <input
+        type="text"
+        className="mono"
+        value={wallet}
+        readOnly
+      />
 
       <label>Receiver Address</label>
 
@@ -78,9 +118,11 @@ function SendTransaction({ wallet, onPrepared, onNavigate }) {
           value={receiver}
           onChange={(e) => setReceiver(e.target.value)}
         />
+
         <button
           className="secondary-btn"
           onClick={() => setReceiver(randomDemoAddress())}
+          type="button"
         >
           Random demo address
         </button>
@@ -97,16 +139,19 @@ function SendTransaction({ wallet, onPrepared, onNavigate }) {
         onChange={(e) => setAmount(e.target.value)}
       />
 
-      {error && <div className="message error">{error}</div>}
+      {error && (
+        <div className="message error">
+          {error}
+        </div>
+      )}
 
       <button
         className="primary-btn"
         onClick={handleTransaction}
-        disabled={busy}
+        disabled={busy || !metamaskAddress}
       >
-        {busy ? 'Signing…' : 'Continue to Verification →'}
+        {busy ? 'Preparing…' : 'Continue to Verification →'}
       </button>
-
     </section>
   )
 }
